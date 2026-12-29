@@ -13,6 +13,10 @@ read noise and throughput, so :meth:`Backend.sides` returns one
 """
 
 import abc
+import math
+
+#: Widest slit a web request may ask for, in arcsec.
+MAX_SLIT_WIDTH = 60.0
 
 
 class ParameterError(ValueError):
@@ -21,6 +25,24 @@ class ParameterError(ValueError):
     The message is shown to the user through the web layer's ``msg`` field, so
     it should name the parameter the way the form labels it.
     """
+
+
+def slit_width(values, default):
+    """The ``slitwidth`` parameter of a request as a width in arcsec.
+
+    For the instruments whose slit is a width rather than a decker letter.
+    NaN fails the comparison, so it is rejected along with infinities.
+    """
+    try:
+        slit = float(values.get("slitwidth", default))
+    except (TypeError, ValueError):
+        slit = math.nan
+    if not 0 < slit <= MAX_SLIT_WIDTH:
+        raise ParameterError(
+            "Inappropriate value for the input parameter Slitwidth: "
+            f"expected a width in arcsec, more than 0 and at most {MAX_SLIT_WIDTH:g}"
+        )
+    return slit
 
 
 class Backend(abc.ABC):

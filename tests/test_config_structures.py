@@ -46,6 +46,12 @@ def test_parse_binning_spatial_then_dispersion():
         parse_binning("2")
 
 
+@pytest.mark.parametrize("binning", ["0x0", "0x1", "1x0", "-1x1", "1x-2"])
+def test_parse_binning_rejects_factors_below_one(binning):
+    with pytest.raises(ValueError, match="at least 1"):
+        parse_binning(binning)
+
+
 def test_observation_defaults_match_x_obsinit():
     obs = Observation()
     assert (obs.seeing, obs.airmass, obs.mphase) == (0.7, 1.1, 0)

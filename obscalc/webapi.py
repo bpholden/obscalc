@@ -23,6 +23,7 @@ refused rather than quietly answered with APF numbers.
 
 import numpy as np
 
+from . import config
 from .instruments import BACKENDS, ParameterError, get_backend
 from .photometry import TemplateFilterMismatch
 from .s2n import run_sides
@@ -37,6 +38,12 @@ NO_OVERLAP_MESSAGE = (
 #: More than this many negative object counts means the result is unusable.
 #: ``s2n_param.bad_obj`` used the same threshold.
 MAX_NEGATIVE_COUNTS = 5
+
+#: Shown when the inputs are individually acceptable but the numbers are not.
+NOT_FINITE_MESSAGE = (
+    "The calculation did not give a finite result for these inputs. "
+    "Please check the values entered. "
+)
 
 #: Instrument served when a request does not say.
 DEFAULT_INSTRUMENT = "apf"
@@ -63,6 +70,19 @@ _NUMERIC_LABELS = {
     "exptime": "Exp. time",
     "redshift": "Redshift",
 }
+
+#: Inclusive limits on the numeric parameters.  These are deliberately generous:
+#: they keep out values that are unphysical or that overflow, not unusual ones.
+_LIMITS = {
+    "mag": (-30.0, 40.0),
+    "seeing": (0.1, 30.0),
+    "airmass": (1.0, 40.0),
+    "exptime": (1e-3, 1e7),
+    "redshift": (-0.9, 100.0),
+}
+
+#: Largest on-chip binning factor accepted in either direction.
+MAX_BINNING = 16
 
 
 def empty_payload():
@@ -95,6 +115,16 @@ def _bad(label):
     return f"Inappropriate value for the input parameter {label}"
 
 
+def _is_listed(name, available):
+    """Whether ``name`` is one of the ``available`` data files.
+
+    Requests come from the network, and :func:`obscalc.config.resolve` opens any
+    path it is given, so only names in the data directories may go further.
+    As in ``resolve``, a ``.gz`` suffix is optional.
+    """
+    return name.removesuffix(".gz") in {n.removesuffix(".gz") for n in available}
+
+
 def _coerce(params):
     """Validate and type the instrument-independent parameters.
 
@@ -115,6 +145,10 @@ def _coerce(params):
             values[key] = float(values[key])
         except (TypeError, ValueError):
             return None, _bad(label)
+        low, high = _LIMITS[key]
+        # Written so that NaN, which fails every comparison, is rejected.
+        if not low <= values[key] <= high:
+            return None, f"{_bad(label)}: expected {low:g} to {high:g}"
 
     try:
         values["mtype"] = int(values["mtype"])
@@ -127,14 +161,16 @@ def _coerce(params):
         values["bins"], values["bind"] = parse_binning(values["binning"])
     except ValueError:
         return None, _bad("CCD Binning")
-
-    if values["seeing"] <= 0:
-        return None, _bad("Seeing")
-    if values["exptime"] <= 0:
-        return None, _bad("Exp. time")
+    if max(values["bins"], values["bind"]) > MAX_BINNING:
+        return None, _bad("CCD Binning")
 
     if bool(values["template"]) != bool(values["ffilter"]):
         return None, "A template requires a filter to normalise it, and vice versa"
+    if values["template"]:
+        if not _is_listed(values["template"], config.available_templates()):
+            return None, _bad("Template")
+        if not _is_listed(values["ffilter"], config.available_filters()):
+            return None, _bad("Filter")
 
     if str(values["inst"]).strip().lower() not in BACKENDS:
         return None, (
@@ -199,6 +235,19 @@ def calculate(params, wvmn=None, wvmx=None, dwv=10.0):
         extras = backend.extras(result, obs)
     except TemplateFilterMismatch:
         payload["errormsg"] = NO_OVERLAP_MESSAGE
+        return payload
+
+    # NaN and infinity are not valid JSON, so a browser cannot read them.
+    outputs = [
+        result.sn,
+        result.star,
+        result.sky,
+        result.noise,
+        result.sn_per_resolution_element,
+        *(extras or {}).values(),
+    ]
+    if not all(np.all(np.isfinite(v)) for v in outputs):
+        payload["errormsg"] = NOT_FINITE_MESSAGE
         return payload
 
     payload["wave"] = [float(w) for w in result.wave]

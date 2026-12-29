@@ -18,7 +18,7 @@ from ..idl_compat import interpol
 from ..s2n import Side
 from ..structures import Instrument
 from ..telescopes import lick_telescope
-from .base import Backend, ParameterError
+from .base import Backend, ParameterError, slit_width
 
 #: Wavelength at which each dichroic hands over from the blue to the red side.
 DICHROICS = {"d46": 4600.0, "d55": 5500.0}
@@ -253,18 +253,7 @@ class KastBackend(Backend):
                 f"expected one of {', '.join(sorted(DICHROICS))}"
             )
 
-        try:
-            slit = float(values.get("slitwidth", DEFAULT_SLIT))
-        except (TypeError, ValueError):
-            raise ParameterError(
-                "Inappropriate value for the input parameter Slitwidth: "
-                "expected a width in arcsec"
-            ) from None
-        if slit <= 0:
-            raise ParameterError(
-                "Inappropriate value for the input parameter Slitwidth: "
-                "expected a width in arcsec"
-            )
+        slit = slit_width(values, DEFAULT_SLIT)
 
         tel = lick_telescope()
         blue, red = kast_spectrograph(

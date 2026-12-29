@@ -8,17 +8,20 @@ from obscalc.webapi import (
     empty_payload,
 )
 
-# The keys s2n_param.parse_return() left in its output dictionary.  The web UI
-# and csv_gen.py read these, so the set must not shrink.
+# The keys s2n_param.parse_return() left in its output dictionary, plus the S/N
+# per resolution element added since.  The web UI and csv_gen.py read these, so
+# the set must not shrink.
 PARSE_RETURN_KEYS = {
     "wave",
     "s2n",
+    "s2nperres",
     "obj",
     "objperwavesec",
     "noise",
     "sky",
     "cts",
     "js2n",
+    "js2nperres",
     "jobj",
     "jnoise",
     "jsky",

@@ -436,6 +436,12 @@ Parameter validation moves into `webapi._coerce` for the parameters
 every spectrograph shares, and into the backend for the rest; both 
 report problems in the `msg` field which is used by `expcalc`.
 
+Requests are treated as untrusted. Numbers must be finite and inside the limits
+in `webapi._LIMITS`, binning factors must be 1 to 16, and `template` and
+`ffilter` must name files in the template and filter directories; paths are
+refused. The command line tools and the Python API still accept paths. If
+acceptable inputs still give a result that is not finite, `errormsg` says so.
+
 `calculate` dispatches on `inst`, defaulting to `apf`, and serves whatever is
 registered in `instruments.BACKENDS` — `apf`, `deimos`, `hires`, `kast` and
 `lris`. An unrecognised name is **refused** with a message

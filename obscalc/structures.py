@@ -134,4 +134,7 @@ def parse_binning(binning):
     spatial, _, dispersion = str(binning).lower().partition("x")
     if not dispersion:
         raise ValueError(f"binning must look like '1x1', got {binning!r}")
-    return int(spatial), int(dispersion)
+    bins, bind = int(spatial), int(dispersion)
+    if bins < 1 or bind < 1:
+        raise ValueError(f"binning factors must be at least 1, got {binning!r}")
+    return bins, bind

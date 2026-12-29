@@ -178,6 +178,12 @@ def template_magnitude(obs, filter_name=None):
             f"template {obs.template!r} covers only {frac:.3f} of filter "
             f"{filter_name!r}; redshift the template or choose another filter"
         )
+    if not np.isfinite(mag):
+        # Covered, but with no net flux there: nothing to normalise.
+        raise TemplateFilterMismatch(
+            f"template {obs.template!r} has no flux in filter {filter_name!r}; "
+            "redshift the template or choose another filter"
+        )
 
     if obs.mtype == 1:
         vega_wave, vega_flux = read_template(obs.vega_template)

@@ -20,7 +20,7 @@ from ..idl_compat import interpol
 from ..s2n import Side
 from ..structures import Instrument
 from ..telescopes import keck_telescope
-from .base import Backend, ParameterError
+from .base import Backend, ParameterError, slit_width
 
 #: Gratings and their resolving power at one native pixel, from
 #: ``x_initdeimos.pro``.  The two 1200 line gratings differ in blaze, not
@@ -91,7 +91,7 @@ def _validate(grating, cwave):
         )
     try:
         cwave = int(float(cwave))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # int(inf) overflows
         raise ValueError(f"central wavelength must be a number, got {cwave!r}") from None
     if cwave not in CENTRAL_WAVES:
         raise ValueError(
@@ -236,18 +236,7 @@ class DeimosBackend(Backend):
                 f"Wavelength: {exc}"
             ) from None
 
-        try:
-            slit = float(values.get("slitwidth", DEFAULT_SLIT))
-        except (TypeError, ValueError):
-            raise ParameterError(
-                "Inappropriate value for the input parameter Slitwidth: "
-                "expected a width in arcsec"
-            ) from None
-        if slit <= 0:
-            raise ParameterError(
-                "Inappropriate value for the input parameter Slitwidth: "
-                "expected a width in arcsec"
-            )
+        slit = slit_width(values, DEFAULT_SLIT)
 
         tel = keck_telescope("KeckII")
         instr = deimos_spectrograph(

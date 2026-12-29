@@ -25,7 +25,7 @@ from ..idl_compat import interpol
 from ..s2n import Side
 from ..structures import Instrument
 from ..telescopes import keck_telescope
-from .base import Backend, ParameterError
+from .base import Backend, ParameterError, slit_width
 
 #: Wavelength at which the dichroic hands over from the blue to the red side.
 #: ``lris_thruput.pro`` had a commented-out ``d46`` entry and stopped on anything
@@ -339,18 +339,7 @@ class LrisBackend(Backend):
                 f"expected one of {', '.join(sorted(DICHROICS))}"
             )
 
-        try:
-            slit = float(values.get("slitwidth", DEFAULT_SLIT))
-        except (TypeError, ValueError):
-            raise ParameterError(
-                "Inappropriate value for the input parameter Slitwidth: "
-                "expected a width in arcsec"
-            ) from None
-        if slit <= 0:
-            raise ParameterError(
-                "Inappropriate value for the input parameter Slitwidth: "
-                "expected a width in arcsec"
-            )
+        slit = slit_width(values, DEFAULT_SLIT)
 
         tel = keck_telescope("KeckI")
         blue, red = lris_spectrograph(
