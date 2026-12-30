@@ -165,7 +165,7 @@ def spec_calcs2n(wave, thru, str_tel, str_instr, str_obs):
     air = str_obs.airmass
     time = str_obs.exptime
 
-    mstar = 17.0 if str_obs.mstar < 1 else str_obs.mstar
+    mstar = -1.0 if str_obs.mstar < -1 else str_obs.mstar
     mtype = 2 if str_obs.mtype == 0 else str_obs.mtype
     n0 = zero_point_flux(mtype, wave)
 
